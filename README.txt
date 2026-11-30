@@ -2,7 +2,7 @@ Reproducibility Materials
 Parity in Minimum-Rank Robust Positive Semidefinite Augmentation
 Authors: Yongye Huang and Zhining Wang
 Corresponding author: zhiningwang@hstc.edu.cn
-Version: 2026-12-03
+Version: 2026-12-01
 
 CONTENTS
 
