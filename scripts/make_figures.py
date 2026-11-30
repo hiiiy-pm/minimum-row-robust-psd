@@ -27,7 +27,7 @@ plt.rcParams.update({
     'axes.spines.top': False, 'axes.spines.right': False,
     'xtick.direction': 'out', 'ytick.direction': 'out',
     'savefig.facecolor': 'white', 'figure.facecolor': 'white',
-    'pdf.fonttype': 42, 'ps.fonttype': 42, 'svg.fonttype': 'none',
+    'pdf.fonttype': 42, 'ps.fonttype': 42, 'svg.fonttype': 'path',
     'axes.labelcolor': INK, 'text.color': INK,
     'xtick.color': INK, 'ytick.color': INK,
 })
@@ -247,7 +247,9 @@ def direct():
             gap = float(row.scaled_repair_relative_gap)
             assert gap > 0
             color, marker = (BLUE, 'o') if row.feasible else (ORANGE, '^')
-            ax.scatter(row.m + offsets[row.start_id], gap, s=21 if row.feasible else 29,
+            if row.kind == 'paired_informed_perturbation':
+                marker = 'D'
+            ax.scatter(row.m + offsets[row.start_id], gap, s=27 if marker == 'D' else (21 if row.feasible else 29),
                        marker=marker, facecolors='white' if row.feasible else color,
                        edgecolors=color, linewidths=1.2, zorder=3)
             plotted.append(row.factor_archive_key)
@@ -265,11 +267,16 @@ def direct():
         if j == 1:
             strip.set_xlabel('Repetitions $m$', labelpad=4)
     handles = [Line2D([], [], color=BLUE, marker='o', markerfacecolor='white', ls='None',
-                      markersize=4.5, label='Raw feasible'),
-               Line2D([], [], color=ORANGE, marker='^', ls='None', markersize=5, label='Raw infeasible'),
+                      markersize=4.5, label='Non-paired, raw feasible'),
+               Line2D([], [], color=ORANGE, marker='^', ls='None', markersize=5,
+                      label='Non-paired, raw infeasible'),
+               Line2D([], [], color=BLUE, marker='D', markerfacecolor='white', ls='None',
+                      markersize=4.5, label='Paired-informed, raw feasible'),
+               Line2D([], [], color=ORANGE, marker='D', ls='None', markersize=4.5,
+                      label='Paired-informed, raw infeasible'),
                Line2D([], [], color=INK, lw=1.4, label='Coordinatewise optimum')]
-    fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(.5, -.08), ncol=3,
-               frameon=False, fontsize=11.0, handletextpad=.4, columnspacing=1.2)
+    fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(.5, -.20), ncol=2,
+               frameon=False, fontsize=10.5, handletextpad=.4, columnspacing=1.2)
     assert int(grouped.to_numpy().sum()) == len(d) == 72
     if len(plotted) + len(unavailable) != len(d):
         raise ValueError('Some solver runs do not match a plotted parameter group.')

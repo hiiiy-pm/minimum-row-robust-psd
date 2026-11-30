@@ -1,138 +1,152 @@
 Reproducibility Materials
 Parity in Minimum-Rank Robust Positive Semidefinite Augmentation
 Authors: Yongye Huang and Zhining Wang
-Corresponding author: mathwangzhining@163.com
+Corresponding author: zhiningwang@hstc.edu.cn
+Version: 2026-12-03
 
-SCOPE AND PROVENANCE
+CONTENTS
 
-This archive accompanies Mathematics_submission_v2. The computations
-use the deterministic mathematical families defined in the article; they are
-not empirical sensor measurements. The strengthened odd-dimensional optimizer
-classification and the complex-field comparison are theoretical results.
-The numerical checks use the archived snapshot described below. The v2 revision
-consolidates the article into six main sections and Appendices A-C; it does not
-claim newly generated numerical results.
+This package contains the numerical data, experiment code and figure exports
+for the deterministic matrix families studied in the article. The 21 files in
+data/ contain the recorded inputs and results: 160 explicit-construction
+cases, 10 SDP/scalar comparisons, 72 direct optimization runs, 249 stability
+path points, 81 graph thresholds with 324 rational edge certificates, and
+eight sparse-construction benchmarks. The six figures are supplied in PDF,
+SVG and 600 dpi PNG formats in figures/.
 
-The frozen inputs and results are the 21 files in data/, unchanged by SHA-256
-comparison with Mathematics_submission (v1). Keep this snapshot separate from
-new runs. The original numerical snapshot is linked in the article at:
+Related project repository:
 https://github.com/hiiiy-pm/minimum-row-robust-psd
-The local submission archive contains the scripts supplied with this version;
-the original repository should not be assumed to contain every later revision.
 
-The snapshot includes 160 construction checks, 10 SDP/scalar comparisons,
-72 direct solver runs, 249 stability path points, 81 graph thresholds with
-324 rational edge certificates, and eight sparse construction benchmarks.
-The six stable figures have PDF, SVG and 600 dpi PNG exports in figures/
-(18 files in total), also supplied in Figures.zip with the submission package.
+All paths and commands below are relative to the root of this package.
+Run the commands from that directory. New outputs are written under
+generated/; data/ and figures/ contain the supplied results and figures.
 
-RECORDED ENVIRONMENT AND SETUP
+SOFTWARE AND SETUP
 
-The frozen numerical environment records Python 3.12.14 on 64-bit Windows,
-NumPy 2.3.5, SciPy 1.18.1, SymPy 1.14.0, CVXPY 1.9.3 and Clarabel 0.11.1.
-Read data/environment.json and data/construction_environment.json for the
-recorded platform, seeds, solver versions, timing details and thread settings.
-The pinned installation files are requirements.txt and
-experiments/requirements-solver.txt. A version record describes the frozen
-run; installing it does not by itself establish that a new run reproduces it.
+The recorded experiment environment used Python 3.12.14, NumPy 2.3.5,
+SciPy 1.18.1, SymPy 1.14.0, CVXPY 1.9.3 and Clarabel 0.11.1 on 64-bit Windows.
+The files data/environment.json and data/construction_environment.json
+contain the recorded versions, seeds, platform and timing information.
+Scientific dependencies are listed in requirements.txt and
+experiments/requirements-solver.txt.
 
-From the root of this archive, create an isolated environment. On Windows:
+On Windows, create an isolated environment and install the dependencies:
 
   python -m venv .venv
   .\.venv\Scripts\python.exe -m pip install -r requirements.txt -r experiments/requirements-solver.txt
 
 Use that environment's Python for the commands below, for example by replacing
-"python" with ".\.venv\Scripts\python.exe". On other platforms use the matching
-virtual-environment interpreter. Install the complete requirements when running
-all experiments; the moment SDP stage uses CVXPY and Clarabel.
+"python" with ".\.venv\Scripts\python.exe". On other platforms, use the matching
+interpreter in the virtual environment. The moment-SDP experiment uses CVXPY
+with Clarabel.
 
-REDRAW THE FROZEN FIGURES
+REPRODUCE THE EXPERIMENTS
+
+Use a separate output directory for each run:
+
+  python experiments/run_experiments.py --output-dir generated/run_01/data
+  python experiments/construction_benchmark.py --output-dir generated/run_01/data
+  python scripts/make_figures.py --data-dir generated/run_01/data --output-dir generated/run_01/figures
+
+run_experiments.py uses seed 20261030 and generates the construction results,
+SDP/scalar comparisons, direct optimization runs, stability paths, graph
+certificates, analytical curve samples and representative Gram matrices.
+Its experiment summaries are written to generated/run_01/data/summary.json.
+construction_benchmark.py uses seed 20261101 and writes the sparse-construction
+measurements and their environment record. Both experiment scripts default
+to generated/data/ when --output-dir is omitted.
+
+Solver outputs and timing values can vary with numerical libraries and
+hardware. Rotated Gram representatives are generated by a fixed-seed QR
+construction; their entries can differ across environments while illustrating
+the same optimal structures. Keep outputs from different runs in separate
+directories.
+
+REDRAW THE FIGURES FROM THE SUPPLIED DATA
 
   python scripts/make_figures.py
 
-This reads data/ and writes PDF, SVG and 600 dpi PNG exports to
-generated/figures/. It leaves the supplied data/ and figures/ unchanged.
-To use a fresh explicit output directory:
+This reads data/ and writes PDF, SVG and 600 dpi PNG files to
+generated/figures/. To choose another output directory:
 
-  python scripts/make_figures.py --data-dir data --output-dir generated/frozen_redraw/figures
+  python scripts/make_figures.py --data-dir data --output-dir generated/redraw_01/figures
 
-The optional --manuscript-dir argument sends PDF exports to a separate build
-directory; it is not needed for ordinary regeneration. Select a fresh build
-directory when using it. PDF metadata, rendering libraries and fonts may
-prevent byte-identical image output even when the plotted values agree.
+DIRECT OPTIMIZATION DATA AND INITIALIZATIONS
 
-GENERATE NEW RESULTS AND FIGURES
+data/nonconvex_runs.csv contains all 72 runs. For each of the nine
+(epsilon, m) pairs, the eight starts occur in the following order:
 
-Use a new output location for each independent run, for example:
+  start_id 0: paired_informed_perturbation (paired optimum plus noise)
+  start_id 1: scalar_axis_perturbation
+  start_id 2-5: random_full_feasible
+  start_id 6-7: random_infeasible
 
-  python experiments/run_experiments.py --output-dir generated/rerun_01/data
-  python experiments/construction_benchmark.py --output-dir generated/rerun_01/data
-  python scripts/make_figures.py --data-dir generated/rerun_01/data --output-dir generated/rerun_01/figures
+The first start is paired-informed; the other seven are non-paired because
+they do not initialize from the paired optimum. The scalar-axis and random
+feasible starts use the scalar cost alpha to set their scale. SLSQP optimizes
+the full factor. There are 9 paired-informed and 63 non-paired runs.
 
-Both experimental scripts default to generated/data/, and plotting defaults
-to generated/figures/. Reusing an output location can replace earlier generated
-files, so choose a new run name to retain those results. The scripts reject the
-frozen data/ as the experiment output; plotting rejects frozen figures/ as its
-normal output. Do not replace the snapshot with a rerun or mix files from
-different runs when evaluating the reported counts and tolerances.
+The run table records the initialization kind, solver status, raw feasibility,
+objective, exact target energy and repaired relative gap. The success column
+is the solver's success flag; feasible uses the raw constraint tolerance
+2e-7. A nonempty scaled_repair_relative_gap indicates that the scaling repair
+is available. These criteria give the following counts:
 
-The main experiment uses seed 20261030 and generates closed-form checks,
-SDP/scalar comparisons, direct nonconvex runs, stability paths, graph-edge
-certificates, analytical energy and threshold grids, and four representative
-Gram matrices. Check generated/rerun_01/data/summary.json after completion.
-The script raises an error if its recorded validation conditions fail.
-Inspect the result and environment records before treating a rerun as verified.
+                            Paired-informed    Non-paired     All
+  Runs                            9                 63         72
+  Solver success                  8                 54         62
+  Raw feasible (2e-7 tolerance)    8                 57         65
+  Scaling repair available        9                 62         71
+  Repaired relative gap <=1e-6     8                 58         66
 
-Regenerated rotated Gram matrices use a fixed-seed QR construction and can
-differ entrywise from the frozen representatives. They illustrate the same
-optimal structures; exact equality of the four frozen representative matrices
-is not a regeneration guarantee. Nonlinear solver results and timing values
-can change with library versions, numerical libraries and hardware. The direct
-optimization plot computes repaired/unrepaired counts from its input table;
-the frozen success counts are not hard-coded into that plotting step.
+For each (epsilon, m) group, Table 2 uses the minimum nonempty
+scaled_repair_relative_gap among its seven non-paired rows and the value
+from its single paired-informed row. The minimum is taken across all
+repairable non-paired outputs, including those whose solver status or raw
+feasibility flag is false. The largest of the nine best non-paired gaps is
+2.3774599504781655e-10, at epsilon=0.03, m=3, start_id=6; each is therefore
+at most 2.38e-10. The repair rule and exact target energy are given in
+Section 5.1 of the article.
 
-DATA, STABLE FIGURE IDENTIFIERS AND PUBLICATION NUMBERING
+data/nonconvex_factors.npz stores the corresponding initial and final factors;
+data/nonconvex_summary.csv gives the parameter-group summaries. Figure C2
+uses diamonds for paired-informed outputs and circles or triangles for the
+non-paired outputs. Solver success, raw feasibility and repaired energy gaps
+are distinct quantities in the data.
 
-  Stable identifier          Source data                       Location in paper
-  fig01_parity               epsilon_closed_form.csv,           Figure 1
+DATA AND FIGURE IDENTIFIERS
+
+  Stable identifier          Source data                       Figure
+  fig01_parity               epsilon_closed_form.csv,           1
                              epsilon_spectra.csv
-  fig02_energy_frontier      figure_energy_frontier.csv         Figure 2
-  fig03_optimizer_structure  figure_optimizer_H_1.csv            Figure C1
+  fig02_energy_frontier      figure_energy_frontier.csv         2
+  fig03_optimizer_structure  figure_optimizer_H_1.csv            C1
                              through figure_optimizer_H_4.csv
-  fig04_direct_optimization  nonconvex_runs.csv                  Figure C2
-  fig05_stability            stability_paths.csv,                Figure 3
+  fig04_direct_optimization  nonconvex_runs.csv                  C2
+  fig05_stability            stability_paths.csv,                3
                              stability_fits.csv
-  fig06_graph_box            figure_graph_curves.csv,            Figure 4
+  fig06_graph_box            figure_graph_curves.csv,            4
                              k4_scan.csv
 
-Other data files:
-  epsilon_sdp_scalar.csv      Scalar optimum and moment SDP comparison.
-  nonconvex_factors.npz       Initial/final factors for direct solver runs.
-  nonconvex_summary.csv       Direct solver summaries by parameter pair.
-  k4_polynomial_certificate.csv
-                             Rational edge-polynomial certificates.
-  k4_common_direction_certificate.csv
-                             Exact common-direction/monotonicity certificate.
-  construction_benchmark.csv Sparse storage, checks and timing results.
-  environment.json, construction_environment.json
-                             Frozen computational environment records.
-  summary.json               Frozen experiment summaries and validations.
+The curve files figure_energy_frontier.csv and figure_graph_curves.csv sample
+the analytical cost formulas. epsilon_sdp_scalar.csv contains the separate
+scalar-enumeration and moment-SDP comparisons. stability_paths.csv and
+stability_fits.csv contain the path observations and fitted slopes. For m=2,
+the distance is the exact nearest-set distance; for m=4,6,8, the recorded
+distance to a recovered optimizer is an upper bound for that distance.
 
-The sparse benchmark uses seed 20261101. It measures assembly and vector
-application after the two-dimensional solutions are available. Its records
-include seven warmed timing batches, medians and quartiles, and blockwise
-energy, feasibility and spectrum checks; no large dense matrix is allocated.
-The graph-threshold formulas are evaluated on the stated parameter intervals.
-Display values at open endpoints are limits. Exact threshold formulas and
-proofs are in Appendix B of manuscript.pdf; the raw exact certificates remain
-in this archive. Appendix A discusses mode dimension and the scope of the
-parity formula. Appendix C contains the auxiliary numerical Figures C1/C2.
-Equations, propositions and figures in the appendices use the letter of their
-own appendix as their numbering prefix.
+k4_polynomial_certificate.csv contains the exact rational edge-polynomial
+certificates, and k4_common_direction_certificate.csv contains the common-
+direction certificate. The graph formulas and their endpoint conventions
+are stated in Appendix B of the article.
 
-The full article, including all three appendices, compiles from
-01_Manuscript/main.tex (main.tex at the root of Manuscript_Source.zip).
-The submission directory supplies two PDF documents: manuscript.pdf and
-cover_letter.pdf. The archive and figure package are Reproducibility.zip and
-Figures.zip. Document compilation commands and the author pre-submission
-checks are in the parent README.md. These scripts do not submit to the journal.
+construction_benchmark.csv records sparse storage, energy and vector-
+application results and timings. The benchmark measures assembly and
+application after the two-dimensional optima are available. Its environment
+record contains seven warmed timing batches, medians and quartiles. Energy,
+feasibility and spectra are evaluated blockwise, with full-matrix calculations
+at m=16,17. The large cases use sparse storage.
+
+The article source is supplied separately. Appendix A discusses the mode
+dimension, Appendix B gives the continuous-family threshold formulas, and
+Appendix C contains the auxiliary numerical figures.

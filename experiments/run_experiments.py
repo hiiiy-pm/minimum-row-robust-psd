@@ -20,6 +20,7 @@ DATA = HERE.parent / "generated" / "data"
 SEED = 20261030
 RNG = np.random.default_rng(SEED)
 FEAS_TOL = 2e-7
+PAIRED_INITIALIZATION = "paired_informed_perturbation"
 
 
 def emit(name, rows):
@@ -177,6 +178,26 @@ def scale_feasible(W, B, buffer=2e-12):
     return W * max(1., np.sqrt((1 + buffer) / minimum))
 
 
+def initialization_summary(group):
+    """Keep paired-informed results distinct in every new-run group summary."""
+    output = {}
+    for name, is_paired in [("paired_informed", True), ("non_paired", False)]:
+        cohort = [row for row in group if (row["kind"] == PAIRED_INITIALIZATION) == is_paired]
+        repaired = [row for row in cohort if row.get("scaled_repair_relative_gap") is not None]
+        best = min(repaired, key=lambda row: row["scaled_repair_relative_gap"], default=None)
+        output.update({
+            f"{name}_runs": len(cohort),
+            f"{name}_success_count": sum(row["success"] for row in cohort),
+            f"{name}_feasible_count": sum(row["feasible"] for row in cohort),
+            f"{name}_repairable_count": len(repaired),
+            f"{name}_close_count": sum(row["scaled_repair_relative_gap"] <= 1e-6 for row in repaired),
+            f"best_{name}_start_id": None if best is None else best["start_id"],
+            f"best_{name}_kind": None if best is None else best["kind"],
+            f"best_{name}_scaled_repair_relative_gap": None if best is None else best["scaled_repair_relative_gap"],
+        })
+    return output
+
+
 def nonconvex_experiment():
     rows, factors = [], {}
     for e in [.03, .2, .7]:
@@ -200,7 +221,7 @@ def nonconvex_experiment():
 
             starts = []
             paired = optimal_factor(e, m)
-            starts.append(("paired_informed_perturbation", scale_feasible(paired + .03 * RNG.normal(size=paired.shape), B)))
+            starts.append((PAIRED_INITIALIZATION, scale_feasible(paired + .03 * RNG.normal(size=paired.shape), B)))
             scalar = np.vstack([np.sqrt(alpha) * np.eye(m), np.zeros((m, m))])
             starts.append(("scalar_axis_perturbation", scale_feasible(1.1 * scalar + .01 * RNG.normal(size=scalar.shape), B)))
             for _ in range(4):
@@ -215,7 +236,8 @@ def nonconvex_experiment():
                 starts.append(("random_infeasible", RNG.normal(size=(2 * m, m))))
             for sid, (kind, W0) in enumerate(starts):
                 if W0 is None:
-                    rows.append(dict(epsilon=e, m=m, start_id=sid, kind=kind, success=False,
+                    rows.append(dict(epsilon=e, m=m, start_id=sid, kind=kind,
+                                     initialization_class="paired_informed" if kind == PAIRED_INITIALIZATION else "non_paired", success=False,
                                      feasible=False, status=-999, message="Unable to construct start"))
                     continue
                 begin = time.perf_counter()
@@ -231,6 +253,7 @@ def nonconvex_experiment():
                 factors[factor_key + "_initial"] = W0
                 factors[factor_key + "_final"] = W
                 rows.append(dict(epsilon=e, m=m, start_id=sid, kind=kind,
+                                 initialization_class="paired_informed" if kind == PAIRED_INITIALIZATION else "non_paired",
                                  initial_min_qmi_eig=float(constraint(W0.ravel()).min()),
                                  success=bool(result.success), feasible=mineig >= -FEAS_TOL,
                                  status=int(result.status), message=str(result.message),
@@ -260,11 +283,13 @@ def nonconvex_experiment():
                                 best_scaled_repair_objective=min((x["scaled_repair_objective"] for x in repaired), default=None),
                                 best_scaled_repair_relative_gap=min((x["scaled_repair_relative_gap"] for x in repaired), default=None),
                                 scaled_repair_count=len(repaired),
-                                total_seconds=sum(x.get("seconds", 0) for x in group)))
+                                total_seconds=sum(x.get("seconds", 0) for x in group),
+                                **initialization_summary(group)))
     emit("nonconvex_summary.csv", grouped)
     return dict(runs=len(rows), groups=grouped,
                 solver_success_count=sum(x["success"] for x in rows),
                 feasible_at_tolerance_count=sum(x["feasible"] for x in rows),
+                initialization_protocol="Each parameter pair uses one paired-informed perturbation and seven non-paired starts: one scalar-axis perturbation, four random full feasible starts, and two random infeasible starts. Scalar-axis and random feasible starts use the known scalar cost for scaling; non-paired does not mean independent of all analytical information.",
                 caution="SLSQP is local, eigenvalue constraints are nonsmooth at multiplicities; all failures retained. Feasibility tolerance 2e-7. Slightly negative uncorrected gaps can arise from tolerance. Scaled-repair columns restore QMI feasibility with a 2e-12 positive buffer when possible. No numerical run proves global optimality.")
 
 
@@ -550,7 +575,8 @@ def main():
         sdp_scalar_crosscheck=summary["sdp_scalar"]["max_abs_kappa_error"] < 1e-8 and summary["sdp_scalar"]["max_abs_alpha_error"] < 1e-8,
         k4_exact_continuous_certificates=summary["k4"]["all_rational_polynomial_certificates_pass"] and summary["k4"]["common_direction_certificate_pass"],
         stability_all_paths_feasible=min(x["min_qmi_eig"] for x in summary["stability"]["fits"]) > -1e-9,
-        all_nonconvex_groups_find_a_close_repaired_candidate=all(x["best_scaled_repair_relative_gap"] is not None and -1e-9 < x["best_scaled_repair_relative_gap"] < 1e-6 for x in summary["nonconvex"]["groups"]))
+        all_nonconvex_groups_find_a_close_repaired_candidate=all(x["best_scaled_repair_relative_gap"] is not None and -1e-9 < x["best_scaled_repair_relative_gap"] < 1e-6 for x in summary["nonconvex"]["groups"]),
+        all_non_paired_groups_find_a_close_repaired_candidate=all(x["best_non_paired_scaled_repair_relative_gap"] is not None and -1e-9 < x["best_non_paired_scaled_repair_relative_gap"] < 1e-6 for x in summary["nonconvex"]["groups"]))
     summary["validation"] = validation
     if not all(validation.values()):
         raise AssertionError(f"Validation checks failed: {validation}")
